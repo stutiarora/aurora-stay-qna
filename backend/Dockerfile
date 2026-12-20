@@ -27,4 +27,6 @@ HuggingFaceEmbeddings( \
 ENV TRANSFORMERS_OFFLINE=1
 ENV HF_HUB_OFFLINE=1
 
+EXPOSE 7860
+
 CMD ["gunicorn", "-w", "1", "--timeout", "120", "-b", "0.0.0.0:7860", "app:rag_api"]
