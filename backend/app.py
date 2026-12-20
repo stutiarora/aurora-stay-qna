@@ -60,6 +60,31 @@ def home():
 
 
 # ---------------------------------------------------------
+# Request validation
+# ---------------------------------------------------------
+
+def parse_request():
+    """
+    Reads and validates the JSON body.
+
+    Returns (data, None) when valid, or (None, error_response)
+    with a 400 status when the body is missing, is not JSON,
+    has no query, or has an invalid k.
+    """
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict) or not str(data.get("query", "")).strip():
+        return None, (jsonify({"error": "Request body must be JSON with a non-empty 'query'."}), 400)
+
+    k = data.get("k", 2)
+    if isinstance(k, bool) or not isinstance(k, int) or not 1 <= k <= 50:
+        return None, (jsonify({"error": "'k' must be an integer between 1 and 50."}), 400)
+
+    return data, None
+
+
+# ---------------------------------------------------------
 # Relevant chunks endpoint
 # ---------------------------------------------------------
 
@@ -79,18 +104,23 @@ def relevant_chunks():
     """
 
     # Get JSON data from request body
-    data = request.get_json()
+    data, error = parse_request()
+    if error:
+        return error
 
     # Extract parameters
     query = data["query"]
     k = data.get("k", 2)
 
     # Retrieve relevant chunks
-    chunks = retrieve(
-        query=query,
-        k=k,
-        vectorstore=vectorstore
-    )
+    try:
+        chunks = retrieve(
+            query=query,
+            k=k,
+            vectorstore=vectorstore
+        )
+    except Exception as e:
+        return jsonify({"error": f"Retrieval failed: {e}"}), 500
 
     # Return the retrieved chunks
     return jsonify({
@@ -122,7 +152,9 @@ def answer_with_relevant_chunks():
     """
 
     # Get JSON data from request body
-    data = request.get_json()
+    data, error = parse_request()
+    if error:
+        return error
 
     # Extract parameters
     query = data["query"]
@@ -131,13 +163,16 @@ def answer_with_relevant_chunks():
     max_tokens = data.get("max_tokens", 512)
 
     # Run the complete RAG pipeline
-    answer, chunks = rag(
-        query=query,
-        k=k,
-        model_name=model_name,
-        max_tokens=max_tokens,
-        vectorstore=vectorstore
-    )
+    try:
+        answer, chunks = rag(
+            query=query,
+            k=k,
+            model_name=model_name,
+            max_tokens=max_tokens,
+            vectorstore=vectorstore
+        )
+    except Exception as e:
+        return jsonify({"error": f"Answer generation failed: {e}"}), 500
 
     # Return answer, chunks, and parameters used
     return jsonify({
@@ -171,7 +206,9 @@ def answer():
     """
 
     # Get JSON data from request body
-    data = request.get_json()
+    data, error = parse_request()
+    if error:
+        return error
 
     # Extract parameters
     query = data["query"]
@@ -180,13 +217,16 @@ def answer():
     max_tokens = data.get("max_tokens", 512)
 
     # Run the complete RAG pipeline
-    generated_answer, _ = rag(
-        query=query,
-        k=k,
-        model_name=model_name,
-        max_tokens=max_tokens,
-        vectorstore=vectorstore
-    )
+    try:
+        generated_answer, _ = rag(
+            query=query,
+            k=k,
+            model_name=model_name,
+            max_tokens=max_tokens,
+            vectorstore=vectorstore
+        )
+    except Exception as e:
+        return jsonify({"error": f"Answer generation failed: {e}"}), 500
 
     # Return only the answer
     return jsonify({
